@@ -1,0 +1,1615 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseConvert — Music & Video Studio</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #09090b;
+      color: #f4f4f5;
+    }
+    .glass-card {
+      background: rgba(24, 24, 27, 0.82);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .dropzone-active {
+      border-color: #8b5cf6 !important;
+      background: rgba(139, 92, 246, 0.1) !important;
+    }
+    input[type="range"] {
+      accent-color: #8b5cf6;
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4 sm:p-6 relative overflow-x-hidden">
+  <!-- Subtle ambient glow -->
+  <div class="pointer-events-none fixed inset-0 overflow-hidden z-0">
+    <div class="absolute -top-40 left-1/2 -translate-x-1/2 w-[560px] h-[360px] rounded-full bg-violet-600/15 blur-[120px]"></div>
+    <div class="absolute -bottom-40 left-1/3 w-[420px] h-[300px] rounded-full bg-cyan-500/10 blur-[120px]"></div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+  <!-- Main Centered Container -->
+  <main class="relative z-10 w-full max-w-2xl mx-auto flex flex-col gap-5">
+    <!-- Header -->
+    <header class="text-center space-y-1.5">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-violet-500/10 border border-violet-500/20 text-violet-300 text-xs font-medium">
+        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+        <span>100% Browser-Based Media Studio</span>
+      </div>
+      <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-white">PulseConvert</h1>
+      <p class="text-sm text-zinc-400">Turn music + artwork into shareable video, or extract crisp audio from any video.</p>
+    </header>
+
+    <!-- Main Converter Card -->
+    <section class="glass-card rounded-2xl p-4 sm:p-6 shadow-2xl space-y-5">
+      <!-- Mode Switcher -->
+      <div class="grid grid-cols-2 gap-1.5 p-1 bg-zinc-900/90 rounded-xl border border-zinc-800" role="tablist">
+        <button id="tabMusicToVideo" type="button" role="tab" aria-selected="true"
+          class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-sm font-medium transition-all bg-violet-600 text-white shadow-sm">
+          <i data-lucide="music" class="w-4 h-4"></i>
+          <span>Music &rarr; Video</span>
+        </button>
+        <button id="tabVideoToMusic" type="button" role="tab" aria-selected="false"
+          class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-sm font-medium transition-all text-zinc-400 hover:text-zinc-200">
+          <i data-lucide="video" class="w-4 h-4"></i>
+          <span>Video &rarr; Music</span>
+        </button>
+      </div>
+
+      <!-- ==================== PANEL 1: MUSIC TO VIDEO ==================== -->
+      <div id="panelMusicToVideo" class="space-y-4">
+        <!-- Audio & Image Upload Row -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <!-- Audio Dropzone -->
+          <div id="audioDropzone" tabindex="0"
+            class="group relative border-2 border-dashed border-zinc-700/80 hover:border-violet-500/70 rounded-xl p-4 text-center cursor-pointer transition-all bg-zinc-900/40 flex flex-col items-center justify-center min-h-[144px]">
+            <input id="audioInput" type="file" accept="audio/*" class="hidden" />
+            <div id="audioEmptyState" class="space-y-2">
+              <div class="w-10 h-10 rounded-full bg-violet-500/15 text-violet-400 flex items-center justify-center mx-auto group-hover:scale-105 transition-transform">
+                <i data-lucide="file-audio" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <p class="text-sm font-medium text-zinc-200">Drop Music File</p>
+                <p class="text-xs text-zinc-500 mt-0.5">MP3, WAV, OGG, M4A, FLAC</p>
+              </div>
+              <button id="loadDemoAudioBtn" type="button"
+                class="inline-flex items-center gap-1 text-xs text-violet-400 hover:text-violet-300 underline underline-offset-2 mt-1">
+                <i data-lucide="wand-2" class="w-3 h-3"></i>
+                Try built-in synth track
+              </button>
+            </div>
+            <div id="audioLoadedState" class="hidden w-full space-y-1.5">
+              <button id="clearAudioBtn" type="button" title="Remove audio" aria-label="Remove audio"
+                class="absolute top-2.5 right-2.5 p-1.5 rounded-lg bg-zinc-800/80 hover:bg-zinc-700 text-zinc-400 hover:text-zinc-100 transition-colors">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+              <div class="w-10 h-10 rounded-full bg-emerald-500/15 text-emerald-400 flex items-center justify-center mx-auto">
+                <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+              </div>
+              <p id="audioFileName" class="text-xs font-medium text-zinc-200 truncate px-2"></p>
+              <p id="audioFileMeta" class="text-[11px] text-zinc-400"></p>
+            </div>
+          </div>
+
+          <!-- Image Attach Dropzone -->
+          <div id="imageDropzone" tabindex="0"
+            class="group relative border-2 border-dashed border-zinc-700/80 hover:border-cyan-500/70 rounded-xl p-4 text-center cursor-pointer transition-all bg-zinc-900/40 flex flex-col items-center justify-center min-h-[144px] overflow-hidden">
+            <input id="imageInput" type="file" accept="image/*" class="hidden" />
+            <div id="imageEmptyState" class="space-y-2">
+              <div class="w-10 h-10 rounded-full bg-cyan-500/15 text-cyan-400 flex items-center justify-center mx-auto group-hover:scale-105 transition-transform">
+                <i data-lucide="image-plus" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <p class="text-sm font-medium text-zinc-200">Attach Cover Image</p>
+                <p class="text-xs text-zinc-500 mt-0.5">Optional &middot; PNG, JPG, WEBP</p>
+              </div>
+              <span class="inline-block text-[11px] text-zinc-500">Or use dynamic gradient</span>
+            </div>
+            <div id="imageLoadedState" class="hidden w-full h-full flex flex-col items-center justify-center gap-2">
+              <button id="clearImageBtn" type="button" title="Remove cover image" aria-label="Remove cover image"
+                class="absolute top-2.5 right-2.5 p-1.5 rounded-lg bg-zinc-800/80 hover:bg-zinc-700 text-zinc-400 hover:text-zinc-100 transition-colors">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+              <img id="imageThumb" alt="Attached cover preview" class="w-20 h-20 object-cover rounded-lg border border-zinc-700 shadow-md" />
+              <span id="imageFileName" class="text-xs text-zinc-300 truncate max-w-[160px] px-2"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Visual Canvas Preview -->
+        <div class="bg-zinc-950/90 border border-zinc-800/90 rounded-xl p-3 space-y-2.5">
+          <div class="flex items-center justify-between text-xs text-zinc-400">
+            <span class="flex items-center gap-1.5 font-medium text-zinc-300">
+              <i data-lucide="monitor-play" class="w-3.5 h-3.5 text-violet-400"></i>
+              Live Video Preview
+            </span>
+            <div class="flex items-center gap-2">
+              <button id="previewPlayBtn" type="button" disabled
+                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 disabled:cursor-not-allowed text-zinc-200 transition-colors">
+                <i id="previewPlayIcon" data-lucide="play" class="w-3 h-3"></i>
+                <span id="previewPlayLabel">Preview</span>
+              </button>
+              <span id="previewTimeLabel" class="font-mono text-[11px] text-zinc-500">0:00 / 0:00</span>
+            </div>
+          </div>
+          <div class="relative w-full flex items-center justify-center bg-black/60 rounded-lg overflow-hidden border border-zinc-800/70" style="min-height: 200px;">
+            <canvas id="videoPreviewCanvas" class="max-w-full max-h-[260px] h-auto rounded"></canvas>
+          </div>
+        </div>
+
+        <!-- Video Customization Controls -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div class="space-y-1">
+            <label for="visStyleSelect" class="block text-[11px] font-medium text-zinc-400">Visualizer Style</label>
+            <select id="visStyleSelect" class="w-full bg-zinc-900 border border-zinc-700/80 rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 focus:outline-none focus:border-violet-500">
+              <option value="bars">Spectrum Bars</option>
+              <option value="circular">Circular Pulse</option>
+              <option value="vinyl">Spinning Vinyl</option>
+              <option value="minimal">Minimalist Card</option>
+            </select>
+          </div>
+          <div class="space-y-1">
+            <label for="aspectSelect" class="block text-[11px] font-medium text-zinc-400">Aspect &amp; Size</label>
+            <select id="aspectSelect" class="w-full bg-zinc-900 border border-zinc-700/80 rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 focus:outline-none focus:border-violet-500">
+              <option value="1280x720">16:9 HD (720p)</option>
+              <option value="1920x1080">16:9 Full HD</option>
+              <option value="1080x1080">1:1 Square</option>
+              <option value="720x1280">9:16 Vertical</option>
+            </select>
+          </div>
+          <div class="space-y-1">
+            <label for="trackTitleInput" class="block text-[11px] font-medium text-zinc-400">Track Title</label>
+            <input id="trackTitleInput" type="text" placeholder="Optional title" maxlength="40"
+              class="w-full bg-zinc-900 border border-zinc-700/80 rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 placeholder-zinc-600 focus:outline-none focus:border-violet-500" />
+          </div>
+          <div class="space-y-1">
+            <label for="accentColorInput" class="block text-[11px] font-medium text-zinc-400">Accent Color</label>
+            <div class="flex items-center gap-2 bg-zinc-900 border border-zinc-700/80 rounded-lg px-2 py-1">
+              <input id="accentColorInput" type="color" value="#8b5cf6" class="w-5 h-5 rounded bg-transparent border-0 cursor-pointer" />
+              <span id="accentColorHex" class="text-xs font-mono text-zinc-300">#8B5CF6</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Background Settings (Further Settings) -->
+        <div class="bg-zinc-900/50 border border-zinc-800/80 rounded-xl p-3 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-medium text-zinc-300 flex items-center gap-1.5">
+              <i data-lucide="layers" class="w-3.5 h-3.5 text-cyan-400"></i>
+              Background Settings
+            </span>
+            <div class="flex items-center gap-2">
+              <select id="bgModeSelect" aria-label="Background mode"
+                class="bg-zinc-900 border border-zinc-700/80 rounded-lg px-2.5 py-1 text-xs text-zinc-200 focus:outline-none focus:border-violet-500">
+                <option value="cover">Match Cover Image</option>
+                <option value="image">Custom Background Image</option>
+                <option value="color">Solid Color</option>
+                <option value="gradient">Dynamic Gradient</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-center">
+            <!-- Custom Background Image Picker -->
+            <div id="bgCustomImageWrap" class="hidden relative flex items-center gap-2.5 bg-zinc-900/80 border border-zinc-700/80 rounded-lg px-2.5 py-1.5">
+              <input id="bgImageInput" type="file" accept="image/*" class="hidden" />
+              <button id="bgImagePickBtn" type="button"
+                class="inline-flex items-center gap-1.5 text-xs font-medium text-cyan-400 hover:text-cyan-300">
+                <i data-lucide="image" class="w-3.5 h-3.5"></i>
+                <span id="bgImageLabel">Choose background image</span>
+              </button>
+              <button id="clearBgImageBtn" type="button" title="Remove background image" aria-label="Remove background image"
+                class="hidden ml-auto p-1 rounded-md bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-zinc-100 transition-colors">
+                <i data-lucide="trash-2" class="w-3 h-3"></i>
+              </button>
+            </div>
+
+            <!-- Solid Background Color Picker -->
+            <div id="bgColorWrap" class="hidden flex items-center gap-2 bg-zinc-900/80 border border-zinc-700/80 rounded-lg px-2.5 py-1">
+              <label for="bgColorInput" class="text-[11px] text-zinc-400">Color</label>
+              <input id="bgColorInput" type="color" value="#18181b" class="w-5 h-5 rounded bg-transparent border-0 cursor-pointer" />
+              <span id="bgColorHex" class="text-xs font-mono text-zinc-300">#18181B</span>
+            </div>
+
+            <!-- Background Blur Slider (visible for image/cover modes) -->
+            <div id="bgBlurWrap" class="flex items-center gap-2.5 bg-zinc-900/60 border border-zinc-800 rounded-lg px-2.5 py-1.5 sm:col-span-2">
+              <label for="bgBlurRange" class="text-[11px] text-zinc-400 shrink-0">Background Blur</label>
+              <input id="bgBlurRange" type="range" min="0" max="40" step="2" value="24" class="w-full h-1.5 bg-zinc-800 rounded-lg cursor-pointer" />
+              <span id="bgBlurVal" class="text-[11px] font-mono text-zinc-300 w-9 text-right">24px</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Convert Button & Progress -->
+        <div class="space-y-2.5">
+          <button id="convertToVideoBtn" type="button" disabled
+            class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold text-sm shadow-lg shadow-violet-900/30 transition-all flex items-center justify-center gap-2">
+            <i data-lucide="clapperboard" class="w-4 h-4"></i>
+            <span id="convertToVideoLabel">Convert Music to Video</span>
+          </button>
+
+          <div id="m2vProgressWrap" class="hidden space-y-1.5 bg-zinc-900/70 border border-zinc-800 rounded-xl p-3">
+            <div class="flex items-center justify-between text-xs">
+              <span id="m2vProgressStatus" class="text-zinc-300 font-medium">Rendering video...</span>
+              <div class="flex items-center gap-2">
+                <span id="m2vProgressPct" class="font-mono text-violet-400">0%</span>
+                <button id="cancelM2VBtn" type="button" class="text-rose-400 hover:text-rose-300 font-medium">Cancel</button>
+              </div>
+            </div>
+            <div class="w-full h-2 bg-zinc-800 rounded-full overflow-hidden">
+              <div id="m2vProgressBar" class="h-full bg-gradient-to-r from-violet-500 to-cyan-400 transition-all duration-150" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== PANEL 2: VIDEO TO MUSIC ==================== -->
+      <div id="panelVideoToMusic" class="hidden space-y-4">
+        <!-- Video & Optional Cover Dropzone Row -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <!-- Video Dropzone -->
+          <div id="videoDropzone" tabindex="0"
+            class="group relative border-2 border-dashed border-zinc-700/80 hover:border-cyan-500/70 rounded-xl p-4 text-center cursor-pointer transition-all bg-zinc-900/40 flex flex-col items-center justify-center min-h-[144px]">
+            <input id="videoInput" type="file" accept="video/*" class="hidden" />
+            <div id="videoEmptyState" class="space-y-2">
+              <div class="w-10 h-10 rounded-full bg-cyan-500/15 text-cyan-400 flex items-center justify-center mx-auto group-hover:scale-105 transition-transform">
+                <i data-lucide="file-video" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <p class="text-sm font-medium text-zinc-200">Drop Video File</p>
+                <p class="text-xs text-zinc-500 mt-0.5">MP4, WEBM, MOV, MKV</p>
+              </div>
+              <button id="loadDemoVideoBtn" type="button"
+                class="inline-flex items-center gap-1 text-xs text-cyan-400 hover:text-cyan-300 underline underline-offset-2 mt-1">
+                <i data-lucide="wand-2" class="w-3 h-3"></i>
+                Try built-in sample video
+              </button>
+            </div>
+            <div id="videoLoadedState" class="hidden w-full space-y-1.5">
+              <button id="clearVideoBtn" type="button" title="Remove video" aria-label="Remove video"
+                class="absolute top-2.5 right-2.5 p-1.5 rounded-lg bg-zinc-800/80 hover:bg-zinc-700 text-zinc-400 hover:text-zinc-100 transition-colors">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+              <div class="w-10 h-10 rounded-full bg-emerald-500/15 text-emerald-400 flex items-center justify-center mx-auto">
+                <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+              </div>
+              <p id="videoFileName" class="text-xs font-medium text-zinc-200 truncate px-2"></p>
+              <p id="videoFileMeta" class="text-[11px] text-zinc-400"></p>
+            </div>
+          </div>
+
+          <!-- Optional Artwork Card for Extracted Music -->
+          <div id="v2mImageDropzone" tabindex="0"
+            class="group relative border-2 border-dashed border-zinc-700/80 hover:border-violet-500/70 rounded-xl p-4 text-center cursor-pointer transition-all bg-zinc-900/40 flex flex-col items-center justify-center min-h-[144px] overflow-hidden">
+            <input id="v2mImageInput" type="file" accept="image/*" class="hidden" />
+            <div id="v2mImageEmptyState" class="space-y-2">
+              <div class="w-10 h-10 rounded-full bg-violet-500/15 text-violet-400 flex items-center justify-center mx-auto group-hover:scale-105 transition-transform">
+                <i data-lucide="image-plus" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <p class="text-sm font-medium text-zinc-200">Attach Track Art</p>
+                <p class="text-xs text-zinc-500 mt-0.5">Optional cover for audio card</p>
+              </div>
+            </div>
+            <div id="v2mImageLoadedState" class="hidden w-full h-full flex flex-col items-center justify-center gap-2">
+              <button id="clearV2mImageBtn" type="button" title="Remove track artwork" aria-label="Remove track artwork"
+                class="absolute top-2.5 right-2.5 p-1.5 rounded-lg bg-zinc-800/80 hover:bg-zinc-700 text-zinc-400 hover:text-zinc-100 transition-colors">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+              <img id="v2mImageThumb" alt="Track cover preview" class="w-20 h-20 object-cover rounded-lg border border-zinc-700 shadow-md" />
+              <span id="v2mImageFileName" class="text-xs text-zinc-300 truncate max-w-[160px] px-2"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Extracted Waveform & Trim Controls -->
+        <div class="bg-zinc-950/90 border border-zinc-800/90 rounded-xl p-3 space-y-2.5">
+          <div class="flex items-center justify-between text-xs text-zinc-400">
+            <span class="flex items-center gap-1.5 font-medium text-zinc-300">
+              <i data-lucide="audio-waveform" class="w-3.5 h-3.5 text-cyan-400"></i>
+              Audio Waveform &amp; Trim
+            </span>
+            <div class="flex items-center gap-2">
+              <button id="v2mPlayBtn" type="button" disabled
+                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 disabled:cursor-not-allowed text-zinc-200 transition-colors">
+                <i id="v2mPlayIcon" data-lucide="play" class="w-3 h-3"></i>
+                <span id="v2mPlayLabel">Listen</span>
+              </button>
+              <span id="v2mTimeLabel" class="font-mono text-[11px] text-zinc-500">0:00 / 0:00</span>
+            </div>
+          </div>
+          <canvas id="waveformCanvas" class="w-full h-24 rounded-lg bg-black/50 border border-zinc-800/70"></canvas>
+          <div class="grid grid-cols-2 gap-3 pt-1">
+            <div>
+              <div class="flex justify-between text-[11px] text-zinc-400 mb-1">
+                <span>Trim Start</span>
+                <span id="trimStartVal" class="font-mono text-zinc-300">0.0s</span>
+              </div>
+              <input id="trimStartRange" type="range" min="0" max="100" step="0.1" value="0" disabled class="w-full h-1.5 bg-zinc-800 rounded-lg cursor-pointer" />
+            </div>
+            <div>
+              <div class="flex justify-between text-[11px] text-zinc-400 mb-1">
+                <span>Trim End</span>
+                <span id="trimEndVal" class="font-mono text-zinc-300">0.0s</span>
+              </div>
+              <input id="trimEndRange" type="range" min="0" max="100" step="0.1" value="100" disabled class="w-full h-1.5 bg-zinc-800 rounded-lg cursor-pointer" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Audio Output Options -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+          <div class="space-y-1">
+            <label for="audioFormatSelect" class="block text-[11px] font-medium text-zinc-400">Output Format</label>
+            <select id="audioFormatSelect" class="w-full bg-zinc-900 border border-zinc-700/80 rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 focus:outline-none focus:border-cyan-500">
+              <option value="mp3">MP3 (192 kbps)</option>
+              <option value="wav">WAV (Lossless PCM)</option>
+              <option value="webm">WebM Audio (Opus)</option>
+            </select>
+          </div>
+          <div class="space-y-1">
+            <label for="sampleRateSelect" class="block text-[11px] font-medium text-zinc-400">Sample Rate</label>
+            <select id="sampleRateSelect" class="w-full bg-zinc-900 border border-zinc-700/80 rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 focus:outline-none focus:border-cyan-500">
+              <option value="44100">44.1 kHz (CD)</option>
+              <option value="48000">48.0 kHz (Studio)</option>
+            </select>
+          </div>
+          <div class="col-span-2 sm:col-span-1 flex items-end pb-1">
+            <label class="inline-flex items-center gap-2 text-xs text-zinc-300 cursor-pointer select-none">
+              <input id="normalizeToggle" type="checkbox" class="rounded bg-zinc-900 border-zinc-700 text-cyan-500 focus:ring-0" />
+              <span>Normalize Volume</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Extract Button -->
+        <button id="convertToMusicBtn" type="button" disabled
+          class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold text-sm shadow-lg shadow-cyan-900/30 transition-all flex items-center justify-center gap-2">
+          <i data-lucide="music-2" class="w-4 h-4"></i>
+          <span>Extract Music from Video</span>
+        </button>
+      </div>
+
+      <!-- ==================== OUTPUT / RECENT CONVERSIONS ==================== -->
+      <div id="outputSection" class="hidden border-t border-zinc-800/90 pt-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+            <i data-lucide="download" class="w-3.5 h-3.5 text-emerald-400"></i>
+            Converted Output
+          </h2>
+          <button id="clearOutputsBtn" type="button" class="text-[11px] text-zinc-500 hover:text-zinc-300">Clear all</button>
+        </div>
+        <div id="outputList" class="space-y-2.5 max-h-64 overflow-y-auto custom-scrollbar pr-1"></div>
+      </div>
+    </section>
+
+    <footer class="text-center text-[11px] text-zinc-500">
+      All conversions run locally in your browser &mdash; your files never leave your device.
+    </footer>
+  </main>
+
+  <script>
+    // ==================== UTILITIES & STATE ====================
+    const state = {
+      mode: 'm2v', // 'm2v' | 'v2m'
+      // Music -> Video state
+      audioFile: null,
+      audioUrl: null,
+      audioBuffer: null,
+      audioDuration: 0,
+      coverImage: null, // HTMLImageElement
+      coverImageName: '',
+      bgImage: null, // HTMLImageElement
+      bgImageName: '',
+      isPreviewPlaying: false,
+      isRenderingVideo: false,
+      cancelRenderRequested: false,
+      previewRafId: null,
+      previewAudioEl: null,
+      previewCtx: null,
+      previewAnalyser: null,
+      previewSource: null,
+      // Video -> Music state
+      videoFile: null,
+      videoUrl: null,
+      videoDuration: 0,
+      v2mBuffer: null,
+      v2mCoverUrl: null,
+      v2mCoverName: '',
+      isV2mPlaying: false,
+      v2mSourceNode: null,
+      v2mAudioCtx: null,
+      v2mPlayStartTime: 0,
+      v2mPlayOffset: 0,
+      v2mRafId: null,
+      outputs: []
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function formatTime(sec) {
+      if (!isFinite(sec) || sec < 0) return '0:00';
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${m}:${s.toString().padStart(2, '0')}`;
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes) return '0 B';
+      const units = ['B', 'KB', 'MB', 'GB'];
+      const i = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+      return `${(bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
+    }
+
+    function showToast(message, type = 'info') {
+      const container = $('toastContainer');
+      const colors = {
+        info: 'bg-zinc-900/95 border-zinc-700 text-zinc-100',
+        success: 'bg-emerald-950/95 border-emerald-700/70 text-emerald-100',
+        error: 'bg-rose-950/95 border-rose-700/70 text-rose-100'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-3.5 py-2.5 rounded-xl border text-xs font-medium shadow-xl transition-all duration-200 flex items-center gap-2 ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-6px)';
+        setTimeout(() => el.remove(), 220);
+      }, 3200);
+    }
+
+    function getSupportedVideoMime() {
+      const candidates = [
+        'video/webm;codecs=vp9,opus',
+        'video/webm;codecs=vp8,opus',
+        'video/webm'
+      ];
+      for (const m of candidates) {
+        if (window.MediaRecorder && MediaRecorder.isTypeSupported(m)) return m;
+      }
+      return 'video/webm';
+    }
+
+    function getSupportedAudioMime() {
+      const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'];
+      for (const m of candidates) {
+        if (window.MediaRecorder && MediaRecorder.isTypeSupported(m)) return m;
+      }
+      return 'audio/webm';
+    }
+
+    // ==================== MODE SWITCHING ====================
+    function setMode(mode) {
+      state.mode = mode;
+      stopPreviewPlayback();
+      stopV2mPlayback();
+      const isM2V = mode === 'm2v';
+
+      $('panelMusicToVideo').classList.toggle('hidden', !isM2V);
+      $('panelVideoToMusic').classList.toggle('hidden', isM2V);
+
+      $('tabMusicToVideo').setAttribute('aria-selected', isM2V ? 'true' : 'false');
+      $('tabVideoToMusic').setAttribute('aria-selected', !isM2V ? 'true' : 'false');
+
+      if (isM2V) {
+        $('tabMusicToVideo').className = 'flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-sm font-medium transition-all bg-violet-600 text-white shadow-sm';
+        $('tabVideoToMusic').className = 'flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-sm font-medium transition-all text-zinc-400 hover:text-zinc-200';
+        drawPreviewFrame(null, 0);
+      } else {
+        $('tabVideoToMusic').className = 'flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-sm font-medium transition-all bg-cyan-600 text-white shadow-sm';
+        $('tabMusicToVideo').className = 'flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-sm font-medium transition-all text-zinc-400 hover:text-zinc-200';
+        drawWaveform();
+      }
+    }
+
+    $('tabMusicToVideo').addEventListener('click', () => setMode('m2v'));
+    $('tabVideoToMusic').addEventListener('click', () => setMode('v2m'));
+
+    // ==================== DROPZONE HELPERS ====================
+    function setupDropzone(el, inputEl, onFile) {
+      el.addEventListener('click', (e) => {
+        if (e.target.closest('button')) return;
+        inputEl.click();
+      });
+      el.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          inputEl.click();
+        }
+      });
+      el.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        el.classList.add('dropzone-active');
+      });
+      el.addEventListener('dragleave', () => el.classList.remove('dropzone-active'));
+      el.addEventListener('drop', (e) => {
+        e.preventDefault();
+        el.classList.remove('dropzone-active');
+        const file = e.dataTransfer?.files?.[0];
+        if (file) onFile(file);
+      });
+      inputEl.addEventListener('change', () => {
+        const file = inputEl.files?.[0];
+        if (file) onFile(file);
+        inputEl.value = '';
+      });
+    }
+
+    // ==================== MUSIC -> VIDEO LOGIC ====================
+    async function loadAudioFile(file) {
+      stopPreviewPlayback();
+      try {
+        const url = URL.createObjectURL(file);
+        const arrayBuf = await file.arrayBuffer();
+        const actx = new (window.AudioContext || window.webkitAudioContext)();
+        const decoded = await actx.decodeAudioData(arrayBuf.slice(0));
+        await actx.close();
+
+        if (state.audioUrl) URL.revokeObjectURL(state.audioUrl);
+        state.audioFile = file;
+        state.audioUrl = url;
+        state.audioBuffer = decoded;
+        state.audioDuration = decoded.duration;
+
+        $('audioEmptyState').classList.add('hidden');
+        $('audioLoadedState').classList.remove('hidden');
+        $('audioFileName').textContent = file.name;
+        $('audioFileMeta').textContent = `${formatTime(decoded.duration)} • ${formatBytes(file.size)}`;
+        if (!$('trackTitleInput').value.trim()) {
+          $('trackTitleInput').value = file.name.replace(/\.[^/.]+$/, '');
+        }
+        $('previewPlayBtn').disabled = false;
+        $('convertToVideoBtn').disabled = false;
+        $('previewTimeLabel').textContent = `0:00 / ${formatTime(decoded.duration)}`;
+        drawPreviewFrame(null, 0);
+        showToast('Audio track loaded!', 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Could not decode audio file. Try MP3, WAV, or OGG.', 'error');
+      }
+    }
+
+    function clearAudio() {
+      stopPreviewPlayback();
+      if (state.audioUrl) URL.revokeObjectURL(state.audioUrl);
+      state.audioFile = null;
+      state.audioUrl = null;
+      state.audioBuffer = null;
+      state.audioDuration = 0;
+      $('audioEmptyState').classList.remove('hidden');
+      $('audioLoadedState').classList.add('hidden');
+      $('previewPlayBtn').disabled = true;
+      $('convertToVideoBtn').disabled = true;
+      $('previewTimeLabel').textContent = '0:00 / 0:00';
+      drawPreviewFrame(null, 0);
+    }
+
+    function loadCoverImage(file, target = 'm2v') {
+      if (!file.type.startsWith('image/')) {
+        showToast('Please select a valid image file.', 'error');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const dataUrl = e.target.result;
+        if (target === 'm2v') {
+          const img = new Image();
+          img.onload = () => {
+            state.coverImage = img;
+            state.coverImageName = file.name;
+            $('imageEmptyState').classList.add('hidden');
+            $('imageLoadedState').classList.remove('hidden');
+            $('imageThumb').src = dataUrl;
+            $('imageFileName').textContent = file.name;
+            drawPreviewFrame(null, 0);
+            showToast('Cover image attached!', 'success');
+          };
+          img.src = dataUrl;
+        } else {
+          state.v2mCoverUrl = dataUrl;
+          state.v2mCoverName = file.name;
+          $('v2mImageEmptyState').classList.add('hidden');
+          $('v2mImageLoadedState').classList.remove('hidden');
+          $('v2mImageThumb').src = dataUrl;
+          $('v2mImageFileName').textContent = file.name;
+          showToast('Track artwork attached!', 'success');
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearCoverImage(target = 'm2v') {
+      if (target === 'm2v') {
+        state.coverImage = null;
+        state.coverImageName = '';
+        $('imageEmptyState').classList.remove('hidden');
+        $('imageLoadedState').classList.add('hidden');
+        drawPreviewFrame(null, 0);
+      } else {
+        state.v2mCoverUrl = null;
+        state.v2mCoverName = '';
+        $('v2mImageEmptyState').classList.remove('hidden');
+        $('v2mImageLoadedState').classList.add('hidden');
+      }
+    }
+
+    setupDropzone($('audioDropzone'), $('audioInput'), loadAudioFile);
+    setupDropzone($('imageDropzone'), $('imageInput'), (f) => loadCoverImage(f, 'm2v'));
+    setupDropzone($('v2mImageDropzone'), $('v2mImageInput'), (f) => loadCoverImage(f, 'v2m'));
+
+    $('clearAudioBtn').addEventListener('click', (e) => { e.stopPropagation(); clearAudio(); });
+    $('clearImageBtn').addEventListener('click', (e) => { e.stopPropagation(); clearCoverImage('m2v'); });
+    $('clearV2mImageBtn').addEventListener('click', (e) => { e.stopPropagation(); clearCoverImage('v2m'); });
+
+    // Built-in demo synth track generator (WAV blob)
+    $('loadDemoAudioBtn').addEventListener('click', async (e) => {
+      e.stopPropagation();
+      try {
+        const sampleRate = 44100;
+        const duration = 6;
+        const offCtx = new OfflineAudioContext(2, sampleRate * duration, sampleRate);
+        const notes = [261.63, 329.63, 392.00, 523.25, 392.00, 329.63, 293.66, 349.23, 440.00, 587.33, 440.00, 349.23];
+        notes.forEach((freq, idx) => {
+          const osc = offCtx.createOscillator();
+          const gain = offCtx.createGain();
+          osc.type = idx % 2 === 0 ? 'triangle' : 'sine';
+          osc.frequency.value = freq;
+          const t = idx * 0.48;
+          gain.gain.setValueAtTime(0.001, t);
+          gain.gain.exponentialRampToValueAtTime(0.28, t + 0.05);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.46);
+          osc.connect(gain);
+          gain.connect(offCtx.destination);
+          osc.start(t);
+          osc.stop(t + 0.48);
+        });
+        const rendered = await offCtx.startRendering();
+        const wavBlob = audioBufferToWav(rendered);
+        const file = new File([wavBlob], 'PulseConvert-Demo-Synth.wav', { type: 'audio/wav' });
+        await loadAudioFile(file);
+      } catch (err) {
+        console.error(err);
+        showToast('Could not generate demo track.', 'error');
+      }
+    });
+
+    // ==================== CANVAS RENDERER ====================
+    function getCanvasDims() {
+      const [w, h] = $('aspectSelect').value.split('x').map(Number);
+      return { w, h };
+    }
+
+    function drawPreviewFrame(freqData, elapsedSec, targetCanvas = $('videoPreviewCanvas')) {
+      const { w, h } = getCanvasDims();
+      if (targetCanvas.width !== w || targetCanvas.height !== h) {
+        targetCanvas.width = w;
+        targetCanvas.height = h;
+      }
+      const ctx = targetCanvas.getContext('2d');
+      const accent = $('accentColorInput').value || '#8b5cf6';
+      const style = $('visStyleSelect').value;
+      const title = $('trackTitleInput').value.trim() || (state.audioFile ? state.audioFile.name.replace(/\.[^/.]+$/, '') : 'PulseConvert Studio');
+
+      // Background
+      const bgMode = $('bgModeSelect').value;
+      const bgBlur = parseInt($('bgBlurRange').value, 10) || 0;
+      const bgColor = $('bgColorInput').value || '#18181b';
+      const activeBgImg = bgMode === 'image' ? state.bgImage : (bgMode === 'cover' ? state.coverImage : null);
+
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(0, 0, w, h);
+
+      if (bgMode === 'color') {
+        ctx.fillStyle = bgColor;
+        ctx.fillRect(0, 0, w, h);
+      } else if (activeBgImg) {
+        ctx.save();
+        ctx.filter = `blur(${bgBlur}px) brightness(0.48)`;
+        const scale = Math.max(w / activeBgImg.width, h / activeBgImg.height) * 1.12;
+        const dw = activeBgImg.width * scale;
+        const dh = activeBgImg.height * scale;
+        ctx.drawImage(activeBgImg, (w - dw) / 2, (h - dh) / 2, dw, dh);
+        ctx.restore();
+      } else {
+        const grad = ctx.createLinearGradient(0, 0, w, h);
+        grad.addColorStop(0, '#18181b');
+        grad.addColorStop(0.5, accent + '33');
+        grad.addColorStop(1, '#09090b');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      const cx = w / 2;
+      const cy = h / 2;
+      const minDim = Math.min(w, h);
+
+      // Compute average energy
+      let energy = 0.12;
+      if (freqData && freqData.length) {
+        let sum = 0;
+        for (let i = 0; i < Math.min(32, freqData.length); i++) sum += freqData[i];
+        energy = (sum / Math.min(32, freqData.length)) / 255;
+      }
+
+      if (style === 'circular') {
+        const radius = minDim * 0.22 * (1 + energy * 0.12);
+        const bars = 64;
+        for (let i = 0; i < bars; i++) {
+          const val = freqData ? freqData[i % freqData.length] / 255 : 0.15 + 0.1 * Math.sin(elapsedSec * 3 + i * 0.3);
+          const angle = (i / bars) * Math.PI * 2 - Math.PI / 2;
+          const barLen = minDim * 0.03 + val * minDim * 0.18;
+          const x1 = cx + Math.cos(angle) * radius;
+          const y1 = cy + Math.sin(angle) * radius;
+          const x2 = cx + Math.cos(angle) * (radius + barLen);
+          const y2 = cy + Math.sin(angle) * (radius + barLen);
+          ctx.strokeStyle = accent;
+          ctx.lineWidth = Math.max(3, minDim * 0.008);
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+        }
+        // Center artwork circle
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius * 0.88, 0, Math.PI * 2);
+        ctx.clip();
+        if (state.coverImage) {
+          const s = Math.max((radius * 1.76) / state.coverImage.width, (radius * 1.76) / state.coverImage.height);
+          ctx.drawImage(state.coverImage, cx - (state.coverImage.width * s) / 2, cy - (state.coverImage.height * s) / 2, state.coverImage.width * s, state.coverImage.height * s);
+        } else {
+          ctx.fillStyle = '#27272a';
+          ctx.fill();
+        }
+        ctx.restore();
+      } else if (style === 'vinyl') {
+        const discR = minDim * 0.26;
+        ctx.save();
+        ctx.translate(cx, cy - minDim * 0.04);
+        ctx.rotate(elapsedSec * 1.1);
+        ctx.beginPath();
+        ctx.arc(0, 0, discR, 0, Math.PI * 2);
+        ctx.fillStyle = '#111113';
+        ctx.fill();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+        ctx.stroke();
+        // Inner art
+        ctx.beginPath();
+        ctx.arc(0, 0, discR * 0.62, 0, Math.PI * 2);
+        ctx.clip();
+        if (state.coverImage) {
+          const s = Math.max((discR * 1.24) / state.coverImage.width, (discR * 1.24) / state.coverImage.height);
+          ctx.drawImage(state.coverImage, -(state.coverImage.width * s) / 2, -(state.coverImage.height * s) / 2, state.coverImage.width * s, state.coverImage.height * s);
+        } else {
+          ctx.fillStyle = accent;
+          ctx.fillRect(-discR, -discR, discR * 2, discR * 2);
+        }
+        ctx.restore();
+        // Center hole
+        ctx.beginPath();
+        ctx.arc(cx, cy - minDim * 0.04, discR * 0.08, 0, Math.PI * 2);
+        ctx.fillStyle = '#09090b';
+        ctx.fill();
+      } else {
+        // 'bars' or 'minimal'
+        const artSize = minDim * 0.36;
+        const artY = style === 'bars' ? cy - artSize * 0.62 : cy - artSize * 0.55;
+        ctx.save();
+        const r = 18;
+        const ax = cx - artSize / 2;
+        ctx.beginPath();
+        ctx.roundRect(ax, artY, artSize, artSize, r);
+        ctx.clip();
+        if (state.coverImage) {
+          const s = Math.max(artSize / state.coverImage.width, artSize / state.coverImage.height);
+          ctx.drawImage(state.coverImage, cx - (state.coverImage.width * s) / 2, artY + artSize / 2 - (state.coverImage.height * s) / 2, state.coverImage.width * s, state.coverImage.height * s);
+        } else {
+          const g2 = ctx.createLinearGradient(ax, artY, ax + artSize, artY + artSize);
+          g2.addColorStop(0, accent);
+          g2.addColorStop(1, '#06b6d4');
+          ctx.fillStyle = g2;
+          ctx.fillRect(ax, artY, artSize, artSize);
+        }
+        ctx.restore();
+
+        if (style === 'bars') {
+          const barCount = 48;
+          const totalW = w * 0.68;
+          const barW = totalW / barCount;
+          const startX = (w - totalW) / 2;
+          const baseY = h * 0.84;
+          for (let i = 0; i < barCount; i++) {
+            const val = freqData ? freqData[i % freqData.length] / 255 : 0.14 + 0.1 * Math.sin(elapsedSec * 4 + i * 0.4);
+            const bh = Math.max(6, val * minDim * 0.22);
+            ctx.fillStyle = accent;
+            ctx.beginPath();
+            ctx.roundRect(startX + i * barW + 2, baseY - bh, Math.max(3, barW - 4), bh, 3);
+            ctx.fill();
+          }
+        }
+      }
+
+      // Track Title
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `600 ${Math.round(minDim * 0.042)}px Inter, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.fillText(title, cx, h * 0.92, w * 0.85);
+    }
+
+    ['visStyleSelect', 'aspectSelect', 'trackTitleInput'].forEach((id) => {
+      $(id).addEventListener('input', () => drawPreviewFrame(null, 0));
+      $(id).addEventListener('change', () => drawPreviewFrame(null, 0));
+    });
+    $('accentColorInput').addEventListener('input', (e) => {
+      $('accentColorHex').textContent = e.target.value.toUpperCase();
+      drawPreviewFrame(null, 0);
+    });
+
+    function syncBgSettingsUI() {
+      const mode = $('bgModeSelect').value;
+      $('bgCustomImageWrap').classList.toggle('hidden', mode !== 'image');
+      $('bgColorWrap').classList.toggle('hidden', mode !== 'color');
+      $('bgBlurWrap').classList.toggle('hidden', mode === 'color' || mode === 'gradient');
+      drawPreviewFrame(null, 0);
+    }
+
+    $('bgModeSelect').addEventListener('change', syncBgSettingsUI);
+    $('bgColorInput').addEventListener('input', (e) => {
+      $('bgColorHex').textContent = e.target.value.toUpperCase();
+      drawPreviewFrame(null, 0);
+    });
+    $('bgBlurRange').addEventListener('input', (e) => {
+      $('bgBlurVal').textContent = `${e.target.value}px`;
+      drawPreviewFrame(null, 0);
+    });
+    $('bgImagePickBtn').addEventListener('click', () => $('bgImageInput').click());
+    $('bgImageInput').addEventListener('change', () => {
+      const file = $('bgImageInput').files?.[0];
+      if (!file || !file.type.startsWith('image/')) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          state.bgImage = img;
+          state.bgImageName = file.name;
+          $('bgImageLabel').textContent = file.name.length > 22 ? file.name.slice(0, 20) + '…' : file.name;
+          $('clearBgImageBtn').classList.remove('hidden');
+          drawPreviewFrame(null, 0);
+          showToast('Background image updated!', 'success');
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+      $('bgImageInput').value = '';
+    });
+    $('clearBgImageBtn').addEventListener('click', () => {
+      state.bgImage = null;
+      state.bgImageName = '';
+      $('bgImageLabel').textContent = 'Choose background image';
+      $('clearBgImageBtn').classList.add('hidden');
+      drawPreviewFrame(null, 0);
+    });
+
+    // Live Preview Playback
+    function stopPreviewPlayback() {
+      state.isPreviewPlaying = false;
+      if (state.previewRafId) cancelAnimationFrame(state.previewRafId);
+      if (state.previewAudioEl) {
+        state.previewAudioEl.pause();
+        state.previewAudioEl.currentTime = 0;
+      }
+      $('previewPlayLabel').textContent = 'Preview';
+      $('previewPlayIcon').setAttribute('data-lucide', 'play');
+      lucide.createIcons();
+    }
+
+    $('previewPlayBtn').addEventListener('click', async () => {
+      if (!state.audioUrl) return;
+      if (state.isPreviewPlaying) {
+        stopPreviewPlayback();
+        drawPreviewFrame(null, 0);
+        return;
+      }
+      try {
+        if (!state.previewAudioEl) {
+          state.previewAudioEl = new Audio();
+          state.previewAudioEl.crossOrigin = 'anonymous';
+        }
+        state.previewAudioEl.src = state.audioUrl;
+        if (!state.previewCtx) {
+          state.previewCtx = new (window.AudioContext || window.webkitAudioContext)();
+          state.previewAnalyser = state.previewCtx.createAnalyser();
+          state.previewAnalyser.fftSize = 128;
+          state.previewSource = state.previewCtx.createMediaElementSource(state.previewAudioEl);
+          state.previewSource.connect(state.previewAnalyser);
+          state.previewAnalyser.connect(state.previewCtx.destination);
+        }
+        if (state.previewCtx.state === 'suspended') await state.previewCtx.resume();
+        await state.previewAudioEl.play();
+        state.isPreviewPlaying = true;
+        $('previewPlayLabel').textContent = 'Stop';
+        $('previewPlayIcon').setAttribute('data-lucide', 'square');
+        lucide.createIcons();
+
+        const dataArr = new Uint8Array(state.previewAnalyser.frequencyBinCount);
+        const loop = () => {
+          if (!state.isPreviewPlaying) return;
+          state.previewAnalyser.getByteFrequencyData(dataArr);
+          const cur = state.previewAudioEl.currentTime;
+          $('previewTimeLabel').textContent = `${formatTime(cur)} / ${formatTime(state.audioDuration)}`;
+          drawPreviewFrame(dataArr, cur);
+          if (state.previewAudioEl.ended) {
+            stopPreviewPlayback();
+            return;
+          }
+          state.previewRafId = requestAnimationFrame(loop);
+        };
+        loop();
+      } catch (err) {
+        console.error(err);
+        showToast('Preview playback failed.', 'error');
+      }
+    });
+
+    // Convert Music -> Video using MediaRecorder
+    $('convertToVideoBtn').addEventListener('click', async () => {
+      if (!state.audioBuffer || state.isRenderingVideo) return;
+      stopPreviewPlayback();
+      state.isRenderingVideo = true;
+      state.cancelRenderRequested = false;
+
+      $('convertToVideoBtn').disabled = true;
+      $('m2vProgressWrap').classList.remove('hidden');
+      $('m2vProgressBar').style.width = '0%';
+      $('m2vProgressPct').textContent = '0%';
+      $('m2vProgressStatus').textContent = 'Encoding video stream...';
+
+      let renderCtx = null;
+      let renderRaf = null;
+      let recorder = null;
+
+      try {
+        const offCanvas = document.createElement('canvas');
+        const { w, h } = getCanvasDims();
+        offCanvas.width = w;
+        offCanvas.height = h;
+
+        renderCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const source = renderCtx.createBufferSource();
+        source.buffer = state.audioBuffer;
+        const analyser = renderCtx.createAnalyser();
+        analyser.fftSize = 128;
+        const dest = renderCtx.createMediaStreamDestination();
+        source.connect(analyser);
+        analyser.connect(dest);
+
+        const canvasStream = offCanvas.captureStream(30);
+        const combined = new MediaStream([
+          ...canvasStream.getVideoTracks(),
+          ...dest.stream.getAudioTracks()
+        ]);
+
+        const mimeType = getSupportedVideoMime();
+        recorder = new MediaRecorder(combined, { mimeType, videoBitsPerSecond: 3500000 });
+        const chunks = [];
+        recorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) chunks.push(e.data);
+        };
+
+        const finished = new Promise((resolve, reject) => {
+          recorder.onstop = () => resolve();
+          recorder.onerror = (e) => reject(e.error || new Error('Recorder error'));
+        });
+
+        const freqData = new Uint8Array(analyser.frequencyBinCount);
+        const startTime = renderCtx.currentTime;
+        const totalDur = state.audioBuffer.duration;
+
+        recorder.start(200);
+        source.start(0);
+
+        const renderLoop = () => {
+          if (state.cancelRenderRequested) {
+            try { source.stop(); } catch (_) {}
+            try { recorder.stop(); } catch (_) {}
+            return;
+          }
+          const elapsed = renderCtx.currentTime - startTime;
+          const pct = Math.min(99, Math.round((elapsed / totalDur) * 100));
+          $('m2vProgressBar').style.width = `${pct}%`;
+          $('m2vProgressPct').textContent = `${pct}%`;
+          analyser.getByteFrequencyData(freqData);
+          drawPreviewFrame(freqData, elapsed, offCanvas);
+          // Mirror to visible preview canvas
+          const pCtx = $('videoPreviewCanvas').getContext('2d');
+          if ($('videoPreviewCanvas').width !== w || $('videoPreviewCanvas').height !== h) {
+            $('videoPreviewCanvas').width = w;
+            $('videoPreviewCanvas').height = h;
+          }
+          pCtx.drawImage(offCanvas, 0, 0);
+
+          if (elapsed < totalDur) {
+            renderRaf = requestAnimationFrame(renderLoop);
+          }
+        };
+        renderLoop();
+
+        source.onended = () => {
+          if (renderRaf) cancelAnimationFrame(renderRaf);
+          if (recorder && recorder.state !== 'inactive') recorder.stop();
+        };
+
+        await finished;
+        await renderCtx.close();
+
+        if (state.cancelRenderRequested) {
+          showToast('Video conversion cancelled.', 'info');
+        } else {
+          $('m2vProgressBar').style.width = '100%';
+          $('m2vProgressPct').textContent = '100%';
+          $('m2vProgressStatus').textContent = 'Complete!';
+          const blob = new Blob(chunks, { type: mimeType });
+          const baseName = (state.audioFile?.name || 'music').replace(/\.[^/.]+$/, '');
+          addOutput({
+            kind: 'video',
+            name: `${baseName}.webm`,
+            blob,
+            size: blob.size,
+            duration: totalDur
+          });
+          showToast('Video ready to download!', 'success');
+        }
+      } catch (err) {
+        console.error(err);
+        showToast('Video conversion failed in this browser.', 'error');
+      } finally {
+        if (renderRaf) cancelAnimationFrame(renderRaf);
+        state.isRenderingVideo = false;
+        $('convertToVideoBtn').disabled = false;
+        setTimeout(() => $('m2vProgressWrap').classList.add('hidden'), 1200);
+      }
+    });
+
+    $('cancelM2VBtn').addEventListener('click', () => {
+      state.cancelRenderRequested = true;
+    });
+
+    // ==================== VIDEO -> MUSIC LOGIC ====================
+    async function loadVideoFile(file) {
+      stopV2mPlayback();
+      try {
+        if (state.videoUrl) URL.revokeObjectURL(state.videoUrl);
+        state.videoFile = file;
+        state.videoUrl = URL.createObjectURL(file);
+
+        $('videoEmptyState').classList.add('hidden');
+        $('videoLoadedState').classList.remove('hidden');
+        $('videoFileName').textContent = file.name;
+        $('videoFileMeta').textContent = `Decoding audio... (${formatBytes(file.size)})`;
+
+        const arrayBuf = await file.arrayBuffer();
+        const actx = new (window.AudioContext || window.webkitAudioContext)();
+        const decoded = await actx.decodeAudioData(arrayBuf.slice(0));
+        await actx.close();
+
+        state.v2mBuffer = decoded;
+        state.videoDuration = decoded.duration;
+
+        $('videoFileMeta').textContent = `${formatTime(decoded.duration)} • ${decoded.numberOfChannels}ch • ${formatBytes(file.size)}`;
+        $('trimStartRange').max = decoded.duration.toFixed(1);
+        $('trimEndRange').max = decoded.duration.toFixed(1);
+        $('trimStartRange').value = 0;
+        $('trimEndRange').value = decoded.duration.toFixed(1);
+        $('trimStartRange').disabled = false;
+        $('trimEndRange').disabled = false;
+        $('trimStartVal').textContent = '0.0s';
+        $('trimEndVal').textContent = `${decoded.duration.toFixed(1)}s`;
+        $('v2mTimeLabel').textContent = `0:00 / ${formatTime(decoded.duration)}`;
+        $('v2mPlayBtn').disabled = false;
+        $('convertToMusicBtn').disabled = false;
+        drawWaveform();
+        showToast('Video audio track decoded!', 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Could not decode audio from this video. Try MP4 or WebM.', 'error');
+        clearVideo();
+      }
+    }
+
+    function clearVideo() {
+      stopV2mPlayback();
+      if (state.videoUrl) URL.revokeObjectURL(state.videoUrl);
+      state.videoFile = null;
+      state.videoUrl = null;
+      state.v2mBuffer = null;
+      state.videoDuration = 0;
+      $('videoEmptyState').classList.remove('hidden');
+      $('videoLoadedState').classList.add('hidden');
+      $('trimStartRange').disabled = true;
+      $('trimEndRange').disabled = true;
+      $('v2mPlayBtn').disabled = true;
+      $('convertToMusicBtn').disabled = true;
+      $('v2mTimeLabel').textContent = '0:00 / 0:00';
+      drawWaveform();
+    }
+
+    setupDropzone($('videoDropzone'), $('videoInput'), loadVideoFile);
+    $('clearVideoBtn').addEventListener('click', (e) => { e.stopPropagation(); clearVideo(); });
+
+    // Built-in sample video generator (creates a real WebM with audio + canvas)
+    $('loadDemoVideoBtn').addEventListener('click', async (e) => {
+      e.stopPropagation();
+      try {
+        showToast('Generating sample video...', 'info');
+        const c = document.createElement('canvas');
+        c.width = 480;
+        c.height = 270;
+        const ctx = c.getContext('2d');
+        const actx = new (window.AudioContext || window.webkitAudioContext)();
+        const dest = actx.createMediaStreamDestination();
+        const osc = actx.createOscillator();
+        const gain = actx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(220, actx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(440, actx.currentTime + 2.5);
+        gain.gain.setValueAtTime(0.25, actx.currentTime);
+        osc.connect(gain);
+        gain.connect(dest);
+
+        const stream = new MediaStream([...c.captureStream(24).getVideoTracks(), ...dest.stream.getAudioTracks()]);
+        const rec = new MediaRecorder(stream, { mimeType: getSupportedVideoMime() });
+        const chunks = [];
+        rec.ondataavailable = (ev) => { if (ev.data.size) chunks.push(ev.data); };
+        const done = new Promise((r) => { rec.onstop = r; });
+
+        rec.start();
+        osc.start();
+        let frame = 0;
+        const iv = setInterval(() => {
+          frame++;
+          ctx.fillStyle = '#09090b';
+          ctx.fillRect(0, 0, 480, 270);
+          ctx.fillStyle = '#06b6d4';
+          ctx.beginPath();
+          ctx.arc(240 + Math.sin(frame * 0.2) * 80, 135, 36, 0, Math.PI * 2);
+          ctx.fill();
+        }, 42);
+
+        setTimeout(() => {
+          clearInterval(iv);
+          osc.stop();
+          rec.stop();
+        }, 2500);
+
+        await done;
+        await actx.close();
+        const blob = new Blob(chunks, { type: 'video/webm' });
+        const file = new File([blob], 'Sample-Video-Clip.webm', { type: 'video/webm' });
+        await loadVideoFile(file);
+      } catch (err) {
+        console.error(err);
+        showToast('Could not generate sample video.', 'error');
+      }
+    });
+
+    function drawWaveform(playheadSec = -1) {
+      const canvas = $('waveformCanvas');
+      const w = canvas.clientWidth || 560;
+      const h = canvas.clientHeight || 96;
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(0, 0, w, h);
+
+      if (!state.v2mBuffer) {
+        ctx.fillStyle = '#52525b';
+        ctx.font = '12px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Load a video to inspect its audio waveform', w / 2, h / 2 + 4);
+        return;
+      }
+
+      const data = state.v2mBuffer.getChannelData(0);
+      const step = Math.ceil(data.length / w);
+      const amp = h / 2;
+      const startFrac = parseFloat($('trimStartRange').value) / state.videoDuration;
+      const endFrac = parseFloat($('trimEndRange').value) / state.videoDuration;
+
+      for (let i = 0; i < w; i++) {
+        let min = 1.0, max = -1.0;
+        for (let j = 0; j < step; j++) {
+          const val = data[i * step + j] || 0;
+          if (val < min) min = val;
+          if (val > max) max = val;
+        }
+        const frac = i / w;
+        const inRange = frac >= startFrac && frac <= endFrac;
+        ctx.fillStyle = inRange ? '#06b6d4' : '#3f3f46';
+        ctx.fillRect(i, (1 + min) * amp, 1, Math.max(1, (max - min) * amp));
+      }
+
+      if (playheadSec >= 0 && state.videoDuration > 0) {
+        const px = (playheadSec / state.videoDuration) * w;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(px, 0);
+        ctx.lineTo(px, h);
+        ctx.stroke();
+      }
+    }
+
+    $('trimStartRange').addEventListener('input', () => {
+      let s = parseFloat($('trimStartRange').value);
+      const e = parseFloat($('trimEndRange').value);
+      if (s >= e - 0.2) {
+        s = Math.max(0, e - 0.2);
+        $('trimStartRange').value = s.toFixed(1);
+      }
+      $('trimStartVal').textContent = `${s.toFixed(1)}s`;
+      drawWaveform();
+    });
+
+    $('trimEndRange').addEventListener('input', () => {
+      const s = parseFloat($('trimStartRange').value);
+      let e = parseFloat($('trimEndRange').value);
+      if (e <= s + 0.2) {
+        e = Math.min(state.videoDuration, s + 0.2);
+        $('trimEndRange').value = e.toFixed(1);
+      }
+      $('trimEndVal').textContent = `${e.toFixed(1)}s`;
+      drawWaveform();
+    });
+
+    function stopV2mPlayback() {
+      state.isV2mPlaying = false;
+      if (state.v2mRafId) cancelAnimationFrame(state.v2mRafId);
+      if (state.v2mSourceNode) {
+        try { state.v2mSourceNode.stop(); } catch (_) {}
+        state.v2mSourceNode = null;
+      }
+      $('v2mPlayLabel').textContent = 'Listen';
+      $('v2mPlayIcon').setAttribute('data-lucide', 'play');
+      lucide.createIcons();
+    }
+
+    $('v2mPlayBtn').addEventListener('click', async () => {
+      if (!state.v2mBuffer) return;
+      if (state.isV2mPlaying) {
+        stopV2mPlayback();
+        drawWaveform();
+        return;
+      }
+      const startSec = parseFloat($('trimStartRange').value);
+      const endSec = parseFloat($('trimEndRange').value);
+      const dur = Math.max(0.1, endSec - startSec);
+
+      if (!state.v2mAudioCtx) {
+        state.v2mAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (state.v2mAudioCtx.state === 'suspended') await state.v2mAudioCtx.resume();
+
+      const src = state.v2mAudioCtx.createBufferSource();
+      src.buffer = state.v2mBuffer;
+      src.connect(state.v2mAudioCtx.destination);
+      src.start(0, startSec, dur);
+      state.v2mSourceNode = src;
+      state.v2mPlayStartTime = state.v2mAudioCtx.currentTime;
+      state.v2mPlayOffset = startSec;
+      state.isV2mPlaying = true;
+      $('v2mPlayLabel').textContent = 'Stop';
+      $('v2mPlayIcon').setAttribute('data-lucide', 'square');
+      lucide.createIcons();
+
+      src.onended = () => {
+        if (state.isV2mPlaying) {
+          stopV2mPlayback();
+          drawWaveform();
+        }
+      };
+
+      const loop = () => {
+        if (!state.isV2mPlaying) return;
+        const cur = state.v2mPlayOffset + (state.v2mAudioCtx.currentTime - state.v2mPlayStartTime);
+        $('v2mTimeLabel').textContent = `${formatTime(cur)} / ${formatTime(state.videoDuration)}`;
+        drawWaveform(cur);
+        state.v2mRafId = requestAnimationFrame(loop);
+      };
+      loop();
+    });
+
+    // Slice, optionally normalize, and encode WAV or WebM Audio
+    $('convertToMusicBtn').addEventListener('click', async () => {
+      if (!state.v2mBuffer) return;
+      stopV2mPlayback();
+      try {
+        const startSec = parseFloat($('trimStartRange').value);
+        const endSec = parseFloat($('trimEndRange').value);
+        const targetRate = parseInt($('sampleRateSelect').value, 10);
+        const normalize = $('normalizeToggle').checked;
+        const format = $('audioFormatSelect').value;
+
+        const dur = Math.max(0.1, endSec - startSec);
+        const frameCount = Math.floor(dur * targetRate);
+        const offCtx = new OfflineAudioContext(state.v2mBuffer.numberOfChannels, frameCount, targetRate);
+        const src = offCtx.createBufferSource();
+        src.buffer = state.v2mBuffer;
+        src.connect(offCtx.destination);
+        src.start(0, startSec, dur);
+        const rendered = await offCtx.startRendering();
+
+        if (normalize) {
+          let peak = 0;
+          for (let ch = 0; ch < rendered.numberOfChannels; ch++) {
+            const d = rendered.getChannelData(ch);
+            for (let i = 0; i < d.length; i++) {
+              const abs = Math.abs(d[i]);
+              if (abs > peak) peak = abs;
+            }
+          }
+          if (peak > 0.001) {
+            const gain = 0.96 / peak;
+            for (let ch = 0; ch < rendered.numberOfChannels; ch++) {
+              const d = rendered.getChannelData(ch);
+              for (let i = 0; i < d.length; i++) d[i] *= gain;
+            }
+          }
+        }
+
+        const baseName = (state.videoFile?.name || 'extracted-audio').replace(/\.[^/.]+$/, '');
+        if (format === 'mp3') {
+          const mp3Blob = audioBufferToMp3(rendered, 192);
+          addOutput({
+            kind: 'audio',
+            name: `${baseName}.mp3`,
+            blob: mp3Blob,
+            size: mp3Blob.size,
+            duration: dur,
+            coverUrl: state.v2mCoverUrl
+          });
+          showToast('MP3 audio extracted!', 'success');
+        } else if (format === 'wav') {
+          const wavBlob = audioBufferToWav(rendered);
+          addOutput({
+            kind: 'audio',
+            name: `${baseName}.wav`,
+            blob: wavBlob,
+            size: wavBlob.size,
+            duration: dur,
+            coverUrl: state.v2mCoverUrl
+          });
+          showToast('WAV audio extracted!', 'success');
+        } else {
+          // Encode WebM audio via MediaRecorder
+          const actx = new (window.AudioContext || window.webkitAudioContext)();
+          const dest = actx.createMediaStreamDestination();
+          const bSrc = actx.createBufferSource();
+          bSrc.buffer = rendered;
+          bSrc.connect(dest);
+          const mime = getSupportedAudioMime();
+          const rec = new MediaRecorder(dest.stream, { mimeType: mime });
+          const chunks = [];
+          rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+          const done = new Promise((r) => { rec.onstop = r; });
+          rec.start();
+          bSrc.start();
+          bSrc.onended = () => rec.stop();
+          await done;
+          await actx.close();
+          const blob = new Blob(chunks, { type: mime });
+          addOutput({
+            kind: 'audio',
+            name: `${baseName}.webm`,
+            blob,
+            size: blob.size,
+            duration: dur,
+            coverUrl: state.v2mCoverUrl
+          });
+          showToast('WebM audio extracted!', 'success');
+        }
+      } catch (err) {
+        console.error(err);
+        showToast('Audio extraction failed.', 'error');
+      }
+    });
+
+    // Pure-JS 16-bit PCM WAV Encoder
+    function audioBufferToWav(buffer) {
+      const numChannels = buffer.numberOfChannels;
+      const sampleRate = buffer.sampleRate;
+      const length = buffer.length * numChannels * 2 + 44;
+      const out = new ArrayBuffer(length);
+      const view = new DataView(out);
+      const writeStr = (offset, str) => {
+        for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+      };
+      writeStr(0, 'RIFF');
+      view.setUint32(4, length - 8, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, numChannels, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * numChannels * 2, true);
+      view.setUint16(32, numChannels * 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, 'data');
+      view.setUint32(40, buffer.length * numChannels * 2, true);
+
+      const channels = [];
+      for (let i = 0; i < numChannels; i++) channels.push(buffer.getChannelData(i));
+      let offset = 44;
+      for (let i = 0; i < buffer.length; i++) {
+        for (let ch = 0; ch < numChannels; ch++) {
+          const s = Math.max(-1, Math.min(1, channels[ch][i]));
+          view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+          offset += 2;
+        }
+      }
+      return new Blob([out], { type: 'audio/wav' });
+    }
+
+    // MP3 Encoder via lamejs
+    function audioBufferToMp3(buffer, kbps = 192) {
+      if (typeof lamejs === 'undefined') {
+        throw new Error('MP3 encoder library failed to load.');
+      }
+      const channels = Math.min(2, buffer.numberOfChannels);
+      const sampleRate = buffer.sampleRate;
+      const encoder = new lamejs.Mp3Encoder(channels, sampleRate, kbps);
+      const mp3Data = [];
+      const blockSize = 1152;
+
+      const toInt16 = (floatArr) => {
+        const out = new Int16Array(floatArr.length);
+        for (let i = 0; i < floatArr.length; i++) {
+          const s = Math.max(-1, Math.min(1, floatArr[i]));
+          out[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+        }
+        return out;
+      };
+
+      const left = toInt16(buffer.getChannelData(0));
+      const right = channels > 1 ? toInt16(buffer.getChannelData(1)) : null;
+
+      for (let i = 0; i < left.length; i += blockSize) {
+        const leftChunk = left.subarray(i, i + blockSize);
+        const buf = right
+          ? encoder.encodeBuffer(leftChunk, right.subarray(i, i + blockSize))
+          : encoder.encodeBuffer(leftChunk);
+        if (buf.length > 0) mp3Data.push(buf);
+      }
+      const tail = encoder.flush();
+      if (tail.length > 0) mp3Data.push(tail);
+      return new Blob(mp3Data, { type: 'audio/mpeg' });
+    }
+
+    // ==================== OUTPUT LIST RENDERING ====================
+    function addOutput(item) {
+      const url = URL.createObjectURL(item.blob);
+      const id = 'out_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+      state.outputs.unshift({ ...item, id, url });
+      renderOutputs();
+    }
+
+    function renderOutputs() {
+      const sec = $('outputSection');
+      const list = $('outputList');
+      if (state.outputs.length === 0) {
+        sec.classList.add('hidden');
+        list.innerHTML = '';
+        return;
+      }
+      sec.classList.remove('hidden');
+      list.innerHTML = '';
+
+      state.outputs.forEach((item) => {
+        const card = document.createElement('div');
+        card.className = 'bg-zinc-900/90 border border-zinc-800 rounded-xl p-3 space-y-2.5';
+
+        const header = document.createElement('div');
+        header.className = 'flex items-center justify-between gap-2';
+
+        const left = document.createElement('div');
+        left.className = 'flex items-center gap-2.5 min-w-0';
+        if (item.coverUrl) {
+          const img = document.createElement('img');
+          img.src = item.coverUrl;
+          img.alt = 'Track artwork';
+          img.className = 'w-9 h-9 rounded-md object-cover border border-zinc-700 shrink-0';
+          left.appendChild(img);
+        } else {
+          const iconWrap = document.createElement('div');
+          iconWrap.className = `w-9 h-9 rounded-md flex items-center justify-center shrink-0 ${item.kind === 'video' ? 'bg-violet-500/15 text-violet-400' : 'bg-cyan-500/15 text-cyan-400'}`;
+          iconWrap.innerHTML = `<i data-lucide="${item.kind === 'video' ? 'film' : 'music'}" class="w-4 h-4"></i>`;
+          left.appendChild(iconWrap);
+        }
+
+        const meta = document.createElement('div');
+        meta.className = 'min-w-0';
+        const nameEl = document.createElement('p');
+        nameEl.className = 'text-xs font-medium text-zinc-200 truncate';
+        nameEl.textContent = item.name;
+        const subEl = document.createElement('p');
+        subEl.className = 'text-[11px] text-zinc-500';
+        subEl.textContent = `${formatTime(item.duration)} • ${formatBytes(item.size)}`;
+        meta.appendChild(nameEl);
+        meta.appendChild(subEl);
+        left.appendChild(meta);
+
+        const dl = document.createElement('a');
+        dl.href = item.url;
+        dl.download = item.name;
+        dl.className = 'shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-white transition-colors';
+        dl.innerHTML = '<i data-lucide="download" class="w-3.5 h-3.5"></i><span>Save</span>';
+
+        header.appendChild(left);
+        header.appendChild(dl);
+        card.appendChild(header);
+
+        if (item.kind === 'video') {
+          const vid = document.createElement('video');
+          vid.src = item.url;
+          vid.controls = true;
+          vid.className = 'w-full max-h-48 rounded-lg bg-black';
+          card.appendChild(vid);
+        } else {
+          const aud = document.createElement('audio');
+          aud.src = item.url;
+          aud.controls = true;
+          aud.className = 'w-full h-9';
+          card.appendChild(aud);
+        }
+
+        list.appendChild(card);
+      });
+      lucide.createIcons();
+    }
+
+    $('clearOutputsBtn').addEventListener('click', () => {
+      state.outputs.forEach((o) => URL.revokeObjectURL(o.url));
+      state.outputs = [];
+      renderOutputs();
+    });
+
+    // ==================== INITIALIZE ====================
+    window.addEventListener('load', () => {
+      lucide.createIcons();
+      drawPreviewFrame(null, 0);
+      drawWaveform();
+    });
+    window.addEventListener('resize', () => {
+      if (state.mode === 'v2m') drawWaveform();
+    });
+  </script>
+</body>
+</html>
